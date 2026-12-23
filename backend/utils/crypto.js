@@ -11,7 +11,6 @@ dotenv.config();
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12; // 96 bits for GCM
 
-// Ensure 32-byte key derived strictly from environment variable
 function getEncryptionKey() {
   const envKey = process.env.ENCRYPTION_KEY;
   if (!envKey) {

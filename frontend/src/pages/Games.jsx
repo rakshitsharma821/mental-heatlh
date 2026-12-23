@@ -7,6 +7,7 @@
 
 import BubbleGame from '../components/common/BubbleGame';
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { soundEngine } from '../services/audio';
 import AmbientCanvas from '../components/three/AmbientCanvas';
 import PlayableBubbleField from '../components/common/PlayableBubbleField';
@@ -36,8 +37,203 @@ const SEED_PROMPTS = [
   "I acknowledged my limits without self-criticism."
 ];
 
+const HARMONY_PALETTES = [
+  {
+    name: 'Botanical Sage & Forest Dawn',
+    desc: 'Cool pine and grounded herbal tones that ease nervous overactivation.',
+    colors: ['#1b4332', '#2d6a4f', '#40916c', '#52b788', '#74c69d', '#95d5b2', '#d8f3dc']
+  },
+  {
+    name: 'Twilight Lavender Stillness',
+    desc: 'Soft contemplative violets to unhook tension and promote calm reflection.',
+    colors: ['#2e1f38', '#4a2c5a', '#6f427d', '#9d84b7', '#bda8d1', '#d8cbe5', '#f3eef8']
+  },
+  {
+    name: 'Sunlight Amber Warmth',
+    desc: 'Golden sun rays providing gentle optimism and emotional reassurance.',
+    colors: ['#78350f', '#b45309', '#d97706', '#f59e0b', '#fbbf24', '#fde68a', '#fef3c7']
+  },
+  {
+    name: 'Ocean Serenity & Sky Horizon',
+    desc: 'Crisp aquatic hues that dissolve mental noise and open breath capacity.',
+    colors: ['#0f3047', '#1b4d6e', '#2a6b8f', '#458ab0', '#6ba3c7', '#99c6e2', '#edf5fa']
+  }
+];
+
 export default function Games() {
-  const [activeGame, setActiveGame] = useState('defusion'); // 'defusion' | 'pond' | 'garden' | 'bubbles'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const gameParam = searchParams.get('game');
+
+  const [activeGame, setActiveGame] = useState(() => {
+    const valid = ['color', 'defusion', 'pond', 'sand', 'garden', 'bubbles', 'drift'];
+    if (gameParam && valid.includes(gameParam)) {
+      return gameParam === 'sand' ? 'pond' : gameParam;
+    }
+    return 'color';
+  });
+
+  // Sync with URL query parameter changes
+  useEffect(() => {
+    const g = searchParams.get('game');
+    const valid = ['color', 'defusion', 'pond', 'sand', 'garden', 'bubbles', 'drift'];
+    if (g && valid.includes(g)) {
+      setActiveGame(g === 'sand' ? 'pond' : g);
+    }
+  }, [searchParams]);
+
+  const handleSelectGame = (id) => {
+    setActiveGame(id);
+    setSearchParams({ game: id });
+  };
+
+  // ==========================================
+  // GAME 0: COLOR HARMONY & HUE GRADIENT FLOW
+  // ==========================================
+  const [paletteIndex, setPaletteIndex] = useState(0);
+  const currentPalette = HARMONY_PALETTES[paletteIndex];
+  const [swatches, setSwatches] = useState([]);
+  const [selectedSwatchIdx, setSelectedSwatchIdx] = useState(null);
+  const [isHarmonized, setIsHarmonized] = useState(false);
+  const [harmonyStreak, setHarmonyStreak] = useState(0);
+
+  // Initialize and shuffle middle swatches when palette changes
+  useEffect(() => {
+    const original = currentPalette.colors;
+    const first = original[0];
+    const last = original[original.length - 1];
+    const middle = original.slice(1, -1);
+
+    let shuffled = [...middle].sort(() => Math.random() - 0.5);
+    if (shuffled.every((c, i) => c === middle[i])) {
+      shuffled.reverse();
+    }
+
+    setSwatches([first, ...shuffled, last]);
+    setSelectedSwatchIdx(null);
+    setIsHarmonized(false);
+  }, [paletteIndex]);
+
+  const handleSwatchClick = (idx) => {
+    if (idx === 0 || idx === swatches.length - 1 || isHarmonized) return;
+    soundEngine.playPop();
+
+    if (selectedSwatchIdx === null) {
+      setSelectedSwatchIdx(idx);
+    } else if (selectedSwatchIdx === idx) {
+      setSelectedSwatchIdx(null);
+    } else {
+      const next = [...swatches];
+      const temp = next[selectedSwatchIdx];
+      next[selectedSwatchIdx] = next[idx];
+      next[idx] = temp;
+      setSwatches(next);
+      setSelectedSwatchIdx(null);
+
+      const original = currentPalette.colors;
+      const matches = next.every((col, i) => col === original[i]);
+      if (matches) {
+        setIsHarmonized(true);
+        setHarmonyStreak(prev => prev + 1);
+        soundEngine.playChime('complete');
+      }
+    }
+  };
+
+  const handleNextPalette = () => {
+    setPaletteIndex(prev => (prev + 1) % HARMONY_PALETTES.length);
+  };
+
+  // Fluid Hue Wave Canvas
+  const hueCanvasRef = useRef(null);
+  const hueAnimRef = useRef(null);
+  const hueRipplesRef = useRef([]);
+
+  useEffect(() => {
+    if (activeGame !== 'color') return;
+    const canvas = hueCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const resize = () => {
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = 300;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    let t = 0;
+    const animateHue = () => {
+      t += 0.012;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cols = currentPalette.colors;
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, cols[0] + 'ee');
+      grad.addColorStop(0.5, cols[Math.floor(cols.length / 2)] + 'bb');
+      grad.addColorStop(1, cols[cols.length - 1] + 'dd');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height * 0.55);
+      for (let x = 0; x <= canvas.width; x += 15) {
+        const y = canvas.height * 0.55 + Math.sin(x * 0.01 + t) * 26 + Math.cos(x * 0.018 - t * 0.7) * 16;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(canvas.width, canvas.height);
+      ctx.lineTo(0, canvas.height);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.fill();
+
+      hueRipplesRef.current.forEach((r) => {
+        r.radius += r.speed;
+        r.alpha -= 0.014;
+        if (r.alpha > 0) {
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${r.alpha * 0.7})`;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, Math.max(0, r.radius - 10), 0, Math.PI * 2);
+          ctx.fillStyle = `${r.color}${Math.floor(r.alpha * 160).toString(16).padStart(2, '0')}`;
+          ctx.fill();
+        }
+      });
+      hueRipplesRef.current = hueRipplesRef.current.filter(r => r.alpha > 0);
+
+      hueAnimRef.current = requestAnimationFrame(animateHue);
+    };
+
+    hueAnimRef.current = requestAnimationFrame(animateHue);
+
+    return () => {
+      cancelAnimationFrame(hueAnimRef.current);
+      window.removeEventListener('resize', resize);
+    };
+  }, [activeGame, paletteIndex]);
+
+  const handleHueCanvasClick = (e) => {
+    const canvas = hueCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const randomColor = currentPalette.colors[Math.floor(Math.random() * currentPalette.colors.length)];
+    hueRipplesRef.current.push({
+      x,
+      y,
+      radius: 8,
+      speed: 2.6,
+      alpha: 1.0,
+      color: randomColor
+    });
+
+    soundEngine.playChime('hold');
+  };
 
   // ==========================================
   // GAME 1: THOUGHT CLOUD DEFUSION (ACT)
@@ -369,7 +565,7 @@ export default function Games() {
           </p>
         </div>
 
-{/* Game Navigation Selector Tabs */}
+        {/* Game Navigation Selector Tabs */}
         <div style={{
           display: 'flex',
           gap: '8px',
@@ -378,15 +574,16 @@ export default function Games() {
           marginBottom: '28px'
         }}>
           {[
-            { id: 'defusion', label: '1. Thought Cloud Defusion (ACT)' },
-            { id: 'pond', label: '2. Zen Water Ripple Pond' },
-            { id: 'garden', label: '3. Gratitude Bloom Garden' },
-            { id: 'bubbles', label: '4. StressBurst Kinetic Canvas' },
-            { id: 'drift', label: '5. Bubble Drift' }
+            { id: 'color', label: '1. Color Harmony & Gradient Flow' },
+            { id: 'defusion', label: '2. Thought Cloud Defusion (ACT)' },
+            { id: 'pond', label: '3. Zen Water Ripple Pond' },
+            { id: 'garden', label: '4. Gratitude Bloom Garden' },
+            { id: 'bubbles', label: '5. StressBurst Kinetic Canvas' },
+            { id: 'drift', label: '6. Bubble Drift' }
           ].map(g => (
             <button
               key={g.id}
-              onClick={() => setActiveGame(g.id)}
+              onClick={() => handleSelectGame(g.id)}
               style={{
                 padding: '10px 18px',
                 borderRadius: '10px',
@@ -404,6 +601,223 @@ export default function Games() {
             </button>
           ))}
         </div>
+
+        {/* ========================================================= */}
+        {/* GAME 0: COLOR HARMONY & HUE GRADIENT FLOW */}
+        {/* ========================================================= */}
+        {activeGame === 'color' && (
+          <div className="glass-card" style={{ padding: '32px', borderRadius: '24px', backgroundColor: '#ffffff', boxShadow: '0 6px 24px rgba(0,0,0,0.04)', marginBottom: '32px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '22px' }}>
+              <div>
+                <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent-sky-dark, #3e7699)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Sensory Cognitive Grounding
+                </span>
+                <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '4px', marginBottom: '6px' }}>
+                  Color Harmony & Hue Gradient Flow
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', lineHeight: '1.6', maxWidth: '640px', margin: 0 }}>
+                  Fine sensory color alignment engages the visual processing centers of the brain, actively breaking rumination and worry loops into present stillness.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{
+                  padding: '6px 14px',
+                  borderRadius: '100px',
+                  backgroundColor: 'rgba(82, 183, 136, 0.15)',
+                  color: 'var(--primary-dark)',
+                  fontSize: '0.82rem',
+                  fontWeight: 700
+                }}>
+                  {harmonyStreak > 0 ? `✨ ${harmonyStreak} Harmonized` : '🌿 Mindful Sorting'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNextPalette}
+                  className="btn-ghost"
+                  style={{ padding: '8px 16px', fontSize: '0.82rem', borderRadius: '10px' }}
+                >
+                  Change Palette 🎨
+                </button>
+              </div>
+            </div>
+
+            {/* Current Palette Header */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '12px 18px',
+              borderRadius: '14px',
+              backgroundColor: '#f8faf9',
+              border: '1px solid rgba(0,0,0,0.06)',
+              marginBottom: '20px'
+            }}>
+              <div>
+                <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                  Active Palette:
+                </span>
+                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.94rem' }}>
+                  {currentPalette.name}
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                {currentPalette.desc}
+              </p>
+            </div>
+
+            {/* Instruction Banner */}
+            <div style={{
+              padding: '12px 16px',
+              borderRadius: '12px',
+              backgroundColor: isHarmonized ? 'rgba(82, 183, 136, 0.15)' : 'rgba(107, 163, 199, 0.12)',
+              border: isHarmonized ? '1.5px solid var(--primary)' : '1px solid rgba(107, 163, 199, 0.3)',
+              marginBottom: '22px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}>
+              <span style={{ fontSize: '0.86rem', color: isHarmonized ? 'var(--primary-dark)' : 'var(--accent-sky-dark, #2b5f7d)', fontWeight: 600 }}>
+                {isHarmonized
+                  ? '✦ Harmonious gradient achieved! Your thoughts have settled into steady presence.'
+                  : 'Tap any two middle swatches to swap them until the colors flow seamlessly from deep to light.'}
+              </span>
+              {isHarmonized && (
+                <button
+                  type="button"
+                  onClick={handleNextPalette}
+                  className="btn-primary"
+                  style={{ padding: '6px 16px', fontSize: '0.82rem', borderRadius: '8px' }}
+                >
+                  Next Harmony Palette →
+                </button>
+              )}
+            </div>
+
+            {/* Interactive Swatch Row */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(${swatches.length}, 1fr)`,
+              gap: '10px',
+              padding: '16px',
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.03)',
+              border: '1.5px solid rgba(0,0,0,0.06)',
+              marginBottom: '28px'
+            }}>
+              {swatches.map((color, idx) => {
+                const isAnchor = idx === 0 || idx === swatches.length - 1;
+                const isSelected = selectedSwatchIdx === idx;
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => handleSwatchClick(idx)}
+                    style={{
+                      height: '110px',
+                      borderRadius: '14px',
+                      backgroundColor: color,
+                      cursor: isAnchor || isHarmonized ? 'default' : 'pointer',
+                      position: 'relative',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 6px',
+                      boxShadow: isSelected
+                        ? '0 0 0 4px #ffffff, 0 0 0 7px var(--primary)'
+                        : isAnchor
+                        ? 'inset 0 0 0 2px rgba(255,255,255,0.4)'
+                        : '0 4px 10px rgba(0,0,0,0.08)',
+                      transform: isSelected ? 'scale(1.06) translateY(-4px)' : 'scale(1)',
+                      transition: 'all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                      userSelect: 'none'
+                    }}
+                    title={isAnchor ? 'Locked anchor' : 'Click to swap'}
+                  >
+                    <span style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      color: idx > swatches.length / 2 ? '#1a2e22' : '#ffffff',
+                      textShadow: '0 1px 2px rgba(0,0,0,0.3)',
+                      opacity: 0.9
+                    }}>
+                      {isAnchor ? '🔒 Fixed' : isSelected ? 'Selected' : `Swatch ${idx}`}
+                    </span>
+                    <span style={{
+                      fontSize: '0.62rem',
+                      fontFamily: 'monospace',
+                      color: idx > swatches.length / 2 ? '#1a2e22' : '#ffffff',
+                      opacity: 0.85
+                    }}>
+                      {color}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Seamless Gradient Ribbon (Shown when harmonized) */}
+            {isHarmonized && (
+              <div style={{
+                marginBottom: '28px',
+                padding: '20px',
+                borderRadius: '16px',
+                background: `linear-gradient(90deg, ${swatches.join(', ')})`,
+                boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+                textAlign: 'center',
+                color: '#ffffff',
+                textShadow: '0 1px 4px rgba(0,0,0,0.4)',
+                fontWeight: 700,
+                fontSize: '0.92rem',
+                animation: 'fadeInText 0.5s ease-out'
+              }}>
+                Seamless Radiant Spectrum Flow ✨
+              </div>
+            )}
+
+            {/* Interactive Liquid Hue Wave Canvas */}
+            <div style={{ marginTop: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                    Tactile Fluid Hue Gradient Canvas
+                  </h3>
+                  <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    Move your cursor or tap to generate luminous color ripples and gentle acoustic bells.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => soundEngine.playChime('inhale')}
+                  className="btn-ghost"
+                  style={{ padding: '6px 14px', fontSize: '0.78rem', borderRadius: '8px' }}
+                >
+                  Resonance Bell 🔔
+                </button>
+              </div>
+
+              <div style={{
+                width: '100%',
+                height: '300px',
+                borderRadius: '20px',
+                position: 'relative',
+                overflow: 'hidden',
+                cursor: 'pointer',
+                boxShadow: 'inset 0 2px 14px rgba(0,0,0,0.15)',
+                border: '1.5px solid rgba(0,0,0,0.06)'
+              }}>
+                <canvas
+                  ref={hueCanvasRef}
+                  onClick={handleHueCanvasClick}
+                  style={{ width: '100%', height: '100%', display: 'block' }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ========================================================= */}
         {/* GAME 1: THOUGHT CLOUD DEFUSION (ACT) */}
