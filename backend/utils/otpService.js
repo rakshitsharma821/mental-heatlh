@@ -1,8 +1,3 @@
-// ============================================
-// MindCare Sanctuary — Pluggable OTP & Email Verification Service
-// Defaults to EmailProvider (Gmail / SMTP via Nodemailer)
-// ============================================
-
 import dotenv from 'dotenv';
 import { sendOtpEmail } from './emailService.js';
 dotenv.config();
@@ -22,11 +17,11 @@ class ConsoleProvider {
       return { success: true, provider: 'console', simulated: true };
     }
     console.log('\n========================================');
-    console.log(`🔐 [MINDCARE OTP NOTIFICATION]`);
-    console.log(`📧 Recipient: ${identifier}`);
-    console.log(`🔑 Verification Code: ${code}`);
-    console.log(`⏱️  Validity: 5 minutes`);
-    console.log(`📋 Context: ${context}`);
+    console.log(`[MINDCARE OTP NOTIFICATION]`);
+    console.log(`Recipient: ${identifier}`);
+    console.log(`Verification Code: ${code}`);
+    console.log(` Validity: 5 minutes`);
+    console.log(` Context: ${context}`);
     console.log('========================================\n');
     return { success: true, provider: 'console', delivered: true };
   }

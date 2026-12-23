@@ -664,7 +664,7 @@ button {
   gap: 8px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  color: var(--accent-forest) !important;
+  color: var(--accent-forest);
   font-weight: 600;
   font-size: 0.92rem;
   padding: 12px 26px;
@@ -1706,3 +1706,10 @@ body.focus-mode-active nav {
   color: #0f172a;
 }
 
+
+.btn-audio-playing {
+  background: #2d6a4f !important;
+  color: #ffffff !important;
+  border: 1.5px solid #2d6a4f !important;
+  box-shadow: 0 4px 16px rgba(45, 106, 79, 0.4) !important;
+}

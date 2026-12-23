@@ -21,6 +21,10 @@ async function seed(dbName) {
 
   // Clean old demo records if any exist
   await pool.query(`
+    UPDATE system_configs SET updated_by = NULL WHERE updated_by IN ('usr_demo_admin_01', 'usr_demo_therapist_01', 'usr_demo_client_01');
+    DELETE FROM consent_audit_logs WHERE accessor_therapist_id = 'usr_demo_therapist_01';
+    DELETE FROM clinical_therapy_plans WHERE therapist_id = 'usr_demo_therapist_01' OR client_id = 'usr_demo_client_01';
+    DELETE FROM therapist_profiles WHERE user_id = 'usr_demo_therapist_01';
     DELETE FROM users
     WHERE email IN ('demo.user@mindcare.test', 'demo.therapist@mindcare.test', 'demo.admin@mindcare.test')
        OR public_id IN ('MC-DEMO01', 'THR-DEMO01', 'ADM-DEMO01')

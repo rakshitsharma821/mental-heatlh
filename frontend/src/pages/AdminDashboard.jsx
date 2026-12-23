@@ -20,6 +20,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Api } from '../services/api';
 import { Link, useNavigate } from 'react-router-dom';
+import { SCORE_BANDS } from '../../../shared/questionnaireBands.js';
 
 const THERAPIST_STATUS_OPTIONS = [
   'registered',
@@ -42,6 +43,7 @@ export default function AdminDashboard() {
 
   // Navigation tab
   const [activeTab, setActiveTab] = useState('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Common notification banner
   const [notice, setNotice] = useState({ type: '', text: '' });
@@ -52,6 +54,7 @@ export default function AdminDashboard() {
 
   // 1. Overview state
   const [stats, setStats] = useState(null);
+  const [statsError, setStatsError] = useState('');
   const [loadingStats, setLoadingStats] = useState(false);
 
   // 2. Therapist Verification Queue state
@@ -154,11 +157,33 @@ export default function AdminDashboard() {
     loadAuditLogs();
   }, [isAdmin]);
 
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [sidebarOpen]);
+
   // Data loaders
   const loadStats = async () => {
     setLoadingStats(true);
     const res = await Api.getAdminStats();
-    if (res.success) setStats(res.stats);
+    if (res.success) {
+      setStats(res.stats);
+      setStatsError('');
+    } else {
+      setStats(null);
+      setStatsError(res.message || 'Unable to load system statistics.');
+    }
     setLoadingStats(false);
   };
 
@@ -496,11 +521,22 @@ export default function AdminDashboard() {
               MindCare Sanctuary Control Console
             </h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-              Logged in as <strong style={{ color: 'var(--text-primary)' }}>{user?.name}</strong> ({user?.role?.toUpperCase()}) • ID: <code>{user?.public_id || 'ADM-01'}</code>
+              Logged in as <strong style={{ color: 'var(--text-primary)' }}>{user?.name}</strong> ({user?.role?.toUpperCase()})
+              {user?.public_id && <> • ID: <code>{user.public_id}</code></>}
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn-ghost admin-menu-toggle"
+              aria-expanded={sidebarOpen}
+              aria-controls="admin-sidebar"
+              onClick={() => setSidebarOpen(open => !open)}
+            >
+              <span className="admin-menu-icon" aria-hidden="true"><i /><i /><i /></span>
+              Menu
+            </button>
             {isSuperAdmin && (
               <button
                 onClick={() => { setShowCreateAdmin(true); setCreatedAdminResult(null); }}
@@ -538,8 +574,25 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Section Navigation Tabs */}
-        <div className="desk-tabs" role="tablist">
+        <div className="admin-dashboard-layout">
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="admin-sidebar-backdrop"
+            aria-label="Close admin navigation"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+        <nav
+          id="admin-sidebar"
+          className={`desk-tabs admin-sidebar ${sidebarOpen ? 'is-open' : ''}`}
+          aria-label="Admin dashboard sections"
+          aria-hidden={!sidebarOpen}
+        >
+          <div className="admin-sidebar-heading">
+            <strong>Admin sections</strong>
+            <button type="button" className="btn-ghost" aria-label="Close admin navigation" onClick={() => setSidebarOpen(false)}>×</button>
+          </div>
           {[
             { id: 'overview', title: 'Overview' },
             { id: 'verification', title: 'Therapist Queue' },
@@ -552,43 +605,46 @@ export default function AdminDashboard() {
             { id: 'audit', title: 'Audit Logs' }
           ]
             .filter(t => !t.hide)
-            .map((tab, idx) => ({
-              ...tab,
-              label: `${idx + 1}. ${tab.title}`
-            }))
             .map(tab => {
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
-                  role="tab"
-                  aria-selected={isActive}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`desk-tab ${isActive ? 'on' : ''}`}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setSidebarOpen(false);
+                  }}
                 >
-                  {tab.label}
+                  {tab.title}
                 </button>
               );
             })}
-        </div>
+        </nav>
 
+        <main className="admin-dashboard-content">
         {/* ========================================================= */}
         {/* TAB 1: OVERVIEW */}
         {/* ========================================================= */}
         {activeTab === 'overview' && (
           <div>
-            {loadingStats ? (
+            {loadingStats || (!stats && !statsError) ? (
               <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading system statistics...</div>
+            ) : statsError ? (
+              <div role="alert" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>
+                {statsError}
+              </div>
             ) : (
               <>
-{/* Ledger strip — figures come straight from `stats` (no placeholders) */}
+                {/* Live figures come from the admin statistics API. */}
                 <section className="kpis" aria-label="Key figures">
                   {[
-                    ['Active clients', stats?.clients ?? (stats?.roleCounts?.client || 0), 'Young adults aged 20–25'],
-                    ['Approved clinicians', stats?.approvedTherapists ?? (stats?.therapistMetrics?.approved_therapists || 0), `${stats?.activeTherapists ?? (stats?.therapistMetrics?.available_therapists || 0)} currently available`],
-                    ['Pending verifications', stats?.pendingVerifications ?? (stats?.therapistMetrics?.pending_therapists || 0), 'Dossiers awaiting review'],
-                    ['Awaiting assignment', stats?.requestsAwaitingAssignment ?? (stats?.bookingCounts?.requested || 0), 'In session routing pipeline'],
-                    ['Sessions this week', stats?.sessionsThisWeek || 0, 'Scheduled consultations']
+                    ['Active clients', stats.clients, 'Registered client accounts'],
+                    ['Approved clinicians', stats.approvedTherapists, `${stats.activeTherapists} currently available`],
+                    ['Pending verifications', stats.pendingVerifications, 'Awaiting review'],
+                    ['Awaiting assignment', stats.requestsAwaitingAssignment, 'Session requests'],
+                    ['Sessions this week', stats.sessionsThisWeek, 'Scheduled consultations']
                   ].map(([label, value, note], k) => (
                     <div key={label} className="kpi" style={{ '--i': k }}><span className="kl">{label}</span><b className="num">{value}</b><span className="kn">{note}</span></div>
                   ))}
@@ -596,19 +652,22 @@ export default function AdminDashboard() {
 
                 <div className="desk-bands">
                   <section>
-                    <div className="ph"><h2>Questionnaire score bands</h2><span className="muted small">{stats?.questionnairesCompleted || 0} completed · anonymised</span></div>
+                    <div className="ph"><h2>Questionnaire score bands</h2><span className="muted small">{stats.questionnairesCompleted} completed · anonymised</span></div>
                     <Columns3D height={170} items={[
-                      { label: 'Steady', value: stats?.scoreBandDistribution?.low?.count ?? (stats?.assessmentBands?.low?.count || 0) },
-                      { label: 'Rest', value: stats?.scoreBandDistribution?.moderate?.count ?? (stats?.assessmentBands?.moderate?.count || 0) },
-                      { label: 'Care', value: stats?.scoreBandDistribution?.high?.count ?? (stats?.assessmentBands?.high?.count || 0) }
+                      { label: SCORE_BANDS.low.title, value: stats.scoreBandDistribution.low.count },
+                      { label: SCORE_BANDS.moderate.title, value: stats.scoreBandDistribution.moderate.count },
+                      { label: SCORE_BANDS.high.title, value: stats.scoreBandDistribution.high.count }
                     ]} />
                   </section>
                   <section>
                     <div className="ph"><h2>What the bands mean</h2></div>
                     <div className="band-list">
-                      <div><b>Steady rhythm · 0–7</b><span>Steady baseline resilience</span></div>
-                      <div><b>Rest &amp; reset · 8–15</b><span>Accumulated tension / fatigue</span></div>
-                      <div><b>Care &amp; comfort · 16–24</b><span>Escalated to Aria / clinician connect</span></div>
+                      {Object.values(SCORE_BANDS).map(band => (
+                        <div key={band.id}>
+                          <b>{band.title} · {band.minScore}–{band.maxScore}</b>
+                          <span>{band.summary}</span>
+                        </div>
+                      ))}
                     </div>
                   </section>
                 </div>
@@ -692,7 +751,7 @@ export default function AdminDashboard() {
                           <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                             {th.name} {th.is_demo && <span style={{ fontSize: '0.68rem', padding: '2px 6px', background: 'rgba(246, 189, 96, 0.3)', color: '#b07d3b', borderRadius: '4px' }}>DEMO</span>}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{th.email} • {th.city || 'India'}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{th.email}{th.city && ` • ${th.city}`}</div>
                         </td>
                         <td style={{ color: 'var(--text-secondary)' }}>
                           <div>{th.license_number}</div>
@@ -1836,7 +1895,7 @@ export default function AdminDashboard() {
                             {log.reason || '—'}
                           </td>
                           <td style={{ color: 'var(--text-muted)' }}>
-                            {log.ip || '127.0.0.1'}
+                            {log.ip || '—'}
                           </td>
                         </tr>
                       ))}
@@ -1879,7 +1938,7 @@ export default function AdminDashboard() {
                             <code>{log.accessed_scope}</code>
                           </td>
                           <td style={{ color: 'var(--text-muted)' }}>
-                            {log.ip_address || '127.0.0.1'}
+                            {log.ip_address || '—'}
                           </td>
                         </tr>
                       ))}
@@ -1890,6 +1949,8 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+        </main>
+        </div>
 
         {/* Provision Admin Modal */}
         {showCreateAdmin && (

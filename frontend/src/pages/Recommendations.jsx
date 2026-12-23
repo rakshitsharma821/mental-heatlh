@@ -11,13 +11,40 @@ import { API_BASE_URL } from '../config/appConfig';
 import BookingModal from '../components/clinical/BookingModal';
 import TiltCard from '../components/common/TiltCard';
 import AssessmentReportPopup from '../components/onboarding/AssessmentReportPopup';
+import { soundEngine } from '../services/audio';
 
 export default function Recommendations() {
   const navigate = useNavigate();
   const [assessment, setAssessment] = useState(() => Storage.get('mindcare_assessment_result', null));
   const [activeAudio, setActiveAudio] = useState(null);
+  const [audioVolume, setAudioVolume] = useState(0.85);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [isReportPopupOpen, setIsReportPopupOpen] = useState(false);
+
+  // Stop audio when component unmounts
+  useEffect(() => {
+    return () => {
+      soundEngine.stopSoundscape();
+    };
+  }, []);
+
+  const handleToggleAudio = async (title) => {
+    if (activeAudio === title) {
+      soundEngine.stopSoundscape();
+      setActiveAudio(null);
+    } else {
+      setActiveAudio(title);
+      const ok = await soundEngine.startSoundscape(title, audioVolume);
+      if (!ok) {
+        console.warn('Audio could not be played automatically');
+      }
+    }
+  };
+
+  const handleVolumeChange = (newVol) => {
+    setAudioVolume(newVol);
+    soundEngine.setVolume(newVol);
+  };
 
   // Fallback to fetch latest assessment from backend if not in local storage
   useEffect(() => {
@@ -247,7 +274,7 @@ export default function Recommendations() {
         {/* Audio Player Banner if Active */}
         {activeAudio && (
           <div style={{
-            backgroundColor: 'var(--accent-forest, #2d6a4f)',
+            backgroundColor: '#2d6a4f',
             color: '#ffffff',
             padding: '16px 24px',
             borderRadius: '16px',
@@ -255,28 +282,58 @@ export default function Recommendations() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            boxShadow: '0 8px 24px rgba(45, 106, 79, 0.25)'
+            boxShadow: '0 8px 24px rgba(45, 106, 79, 0.28)',
+            flexWrap: 'wrap',
+            gap: '16px'
           }}>
-            <div>
-              <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>{activeAudio}</div>
-              <div style={{ fontSize: '0.78rem', opacity: 0.9 }}>Calming atmosphere active. Breathe softly and take your time.</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <span style={{ fontSize: '1.6rem' }}>🎵</span>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#ffffff' }}>
+                  {activeAudio}
+                </div>
+                <div style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.88)' }}>
+                  Acoustic atmosphere actively playing · Binaural Delta & Gentle Rain
+                </div>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveAudio(null)}
-              style={{
-                background: 'rgba(255,255,255,0.22)',
-                border: 'none',
-                color: '#fff',
-                padding: '7px 16px',
-                borderRadius: '100px',
-                cursor: 'pointer',
-                fontSize: '0.82rem',
-                fontWeight: 600
-              }}
-            >
-              Pause
-            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.85)', fontWeight: 600 }}>Volume</span>
+                <input
+                  type="range"
+                  min="0.1"
+                  max="1.0"
+                  step="0.05"
+                  value={audioVolume}
+                  onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                  style={{ width: '90px', accentColor: '#74c69d', cursor: 'pointer' }}
+                  aria-label="Atmosphere Volume"
+                />
+                <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.85)', minWidth: '32px' }}>
+                  {Math.round(audioVolume * 100)}%
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleToggleAudio(activeAudio)}
+                style={{
+                  background: '#ffffff',
+                  border: 'none',
+                  color: '#2d6a4f',
+                  padding: '8px 20px',
+                  borderRadius: '100px',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 800,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+                }}
+              >
+                ⏸ Pause Audio
+              </button>
+            </div>
           </div>
         )}
 
@@ -390,12 +447,52 @@ export default function Recommendations() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveAudio(m.title)}
-                  className="btn-ghost"
-                  style={{ marginTop: '20px', padding: '11px', borderRadius: '12px', fontWeight: 600 }}
+                  onClick={() => handleToggleAudio(m.title)}
+                  className={activeAudio === m.title ? 'btn-primary btn-audio-playing' : 'btn-ghost'}
+                  style={{
+                    marginTop: '20px',
+                    padding: '12px 22px',
+                    borderRadius: '12px',
+                    fontWeight: 700,
+                    fontSize: '0.9rem',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    backgroundColor: activeAudio === m.title ? '#2d6a4f' : '#ffffff',
+                    color: activeAudio === m.title ? '#ffffff' : '#2d6a4f',
+                    border: '1.5px solid #2d6a4f',
+                    boxShadow: activeAudio === m.title ? '0 4px 14px rgba(45, 106, 79, 0.35)' : '0 2px 6px rgba(0,0,0,0.04)',
+                    transition: 'all 0.2s ease'
+                  }}
                 >
-                  {activeAudio === m.title ? 'Playing Audio' : 'Listen Now'}
+                  {activeAudio === m.title ? (
+                    <span style={{ color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      ⏸ <strong>Playing Audio · Tap to Pause</strong>
+                    </span>
+                  ) : (
+                    <span style={{ color: '#2d6a4f', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      🎧 <strong>Listen Now</strong>
+                    </span>
+                  )}
                 </button>
+                {activeAudio === m.title && (
+                  <div style={{
+                    marginTop: '10px',
+                    padding: '6px 12px',
+                    backgroundColor: 'rgba(82, 183, 136, 0.15)',
+                    borderRadius: '8px',
+                    fontSize: '0.78rem',
+                    color: '#2d6a4f',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}>
+                    <span>🔊 Soundscape Active (Rain & Delta Harmonics)</span>
+                  </div>
+                )}
               </div>
             </TiltCard>
           ))}

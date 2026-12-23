@@ -86,8 +86,8 @@ export const QUESTIONNAIRE_CONFIG = {
       },
       recommendations: {
         games: [
-          { title: 'Zen Garden Ripple Focus', desc: 'Rake calming patterns and cultivate spatial stillness.', route: '/games' },
-          { title: 'Sensory Ripple Focus', desc: 'Gentle tactile taps that soothe attention.', route: '/games' }
+          { title: 'Zen Garden Ripple Focus', desc: 'Rake calming patterns and cultivate spatial stillness.', route: '/games?game=sand' },
+          { title: 'Sensory Ripple Focus', desc: 'Gentle tactile taps that soothe attention.', route: '/games?game=pond' }
         ],
         breathing: [
           { title: 'Balanced Resonance Breath (5.5s)', desc: 'Optimizes heart rate variability and mental presence.', route: '/breathing' }
@@ -122,8 +122,8 @@ export const QUESTIONNAIRE_CONFIG = {
       },
       recommendations: {
         games: [
-          { title: 'Color Harmony & Hue Gradient Flow', desc: 'Cognitive grounding that eases racing thoughts.', route: '/games' },
-          { title: 'Thought Defusion Zen Rake', desc: 'Symbolically release unhelpful worry loops.', route: '/games' }
+          { title: 'Color Harmony & Hue Gradient Flow', desc: 'Cognitive grounding that eases racing thoughts.', route: '/games?game=color' },
+          { title: 'Thought Defusion Zen Rake', desc: 'Symbolically release unhelpful worry loops.', route: '/games?game=defusion' }
         ],
         breathing: [
           { title: '4-7-8 Parasympathetic Down-Regulation', desc: 'Vagal nerve activation to drop adrenaline.', route: '/breathing' }
@@ -158,7 +158,7 @@ export const QUESTIONNAIRE_CONFIG = {
       },
       recommendations: {
         games: [
-          { title: 'Gentle Flowing Water Sandbox', desc: 'Zero pressure, meditative kinetic relaxation.', route: '/games' }
+          { title: 'Gentle Flowing Water Sandbox', desc: 'Zero pressure, meditative kinetic relaxation.', route: '/games?game=pond' }
         ],
         breathing: [
           { title: 'Box Breathing (4-4-4-4 Square Respiration)', desc: 'Proven autonomic stabilization for acute surge.', route: '/breathing' }
